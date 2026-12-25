@@ -2,7 +2,47 @@ package app.gridlink.core.data.mail
 
 import app.gridlink.core.data.account.ConnectionSecurity
 import app.gridlink.core.data.account.MailEndpoint
+import app.gridlink.core.google.GoogleOAuthPkce
 import app.gridlink.core.jmap.OAuthMetadata
+
+/**
+ * Configuration for Google's OAuth 2.0 Authorization Code + PKCE (S256) flow.
+ *
+ * Kept separate from [OAuthProvider] because Google uses REST APIs (`:core:google`) rather than
+ * fixed IMAP/SMTP endpoints and does not allow mail/calendar/tasks/contacts scopes on the device
+ * authorization grant.
+ *
+ * Where to configure [clientId] in Stage 2:
+ * Create an OAuth 2.0 Client ID of type **Android** in Google Cloud Console (no `client_secret`)
+ * and supply it via build configuration (e.g. `local.properties` -> `BuildConfig`) without
+ * committing personal credentials to source control.
+ */
+data class GoogleOAuthConfig(
+    val id: String,
+    val clientId: String,
+    val scope: String,
+    val metadata: OAuthMetadata,
+) {
+    /** True once a real Google Cloud OAuth client ID has been supplied. */
+    val isConfigured: Boolean get() = clientId.isNotBlank() && !clientId.startsWith("TODO")
+
+    companion object {
+        /**
+         * Personal Google account configuration (unconfigured by default in Stage 1).
+         * Uses [GoogleOAuthPkce.IDENTITY_SCOPES] only; service scopes are added in later stages.
+         */
+        val DEFAULT = GoogleOAuthConfig(
+            id = "google",
+            clientId = "",
+            scope = GoogleOAuthPkce.IDENTITY_SCOPES,
+            metadata = OAuthMetadata(
+                issuer = GoogleOAuthPkce.DEFAULT_ISSUER,
+                authorizationEndpoint = GoogleOAuthPkce.DEFAULT_AUTHORIZATION_ENDPOINT,
+                tokenEndpoint = GoogleOAuthPkce.DEFAULT_TOKEN_ENDPOINT,
+            ),
+        )
+    }
+}
 
 /**
  * A built-in OAuth provider with fixed endpoints (Microsoft, …). Unlike the JMAP path,
@@ -58,6 +98,9 @@ data class OAuthProvider(
             imap = MailEndpoint("outlook.office365.com", 993, ConnectionSecurity.TLS),
             smtp = MailEndpoint("smtp.office365.com", 587, ConnectionSecurity.STARTTLS),
         )
+
+        /** Unconfigured Google OAuth 2.0 + PKCE configuration (no real Client ID embedded). */
+        val GOOGLE: GoogleOAuthConfig = GoogleOAuthConfig.DEFAULT
 
         /** The built-in provider whose IMAP host matches [host], or null for an unknown XOAUTH2 server. */
         fun forImapHost(host: String): OAuthProvider? = when {

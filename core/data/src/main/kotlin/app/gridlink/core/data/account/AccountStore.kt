@@ -318,6 +318,7 @@ class AccountStore(context: Context) {
         // and it becomes current exactly as a new one would.
         findOAuthTwin(accounts(), protocol, server, imapHost, username)?.let { twin ->
             writePassword(twin.id, refreshToken)
+            writeAccessToken(twin.id, accessToken)
             saveAccounts(
                 accounts().map {
                     if (it.id != twin.id) {
@@ -327,7 +328,7 @@ class AccountStore(context: Context) {
                             username = username.trim(),
                             accountName = accountName.ifBlank { it.accountName },
                             authType = AuthType.OAUTH,
-                            oauthAccessToken = accessToken,
+                            oauthAccessToken = "",
                             oauthAccessExpiresAt = accessExpiresAtMillis,
                             oauthTokenEndpoint = tokenEndpoint,
                             oauthClientId = clientId,
@@ -342,6 +343,7 @@ class AccountStore(context: Context) {
         }
         val id = UUID.randomUUID().toString()
         writePassword(id, refreshToken)
+        writeAccessToken(id, accessToken)
         val account = StoredAccount(
             id = id,
             server = server.trim(),
@@ -349,7 +351,7 @@ class AccountStore(context: Context) {
             accountName = accountName,
             protocol = protocol,
             authType = AuthType.OAUTH,
-            oauthAccessToken = accessToken,
+            oauthAccessToken = "",
             oauthAccessExpiresAt = accessExpiresAtMillis,
             oauthTokenEndpoint = tokenEndpoint,
             oauthClientId = clientId,
@@ -375,9 +377,14 @@ class AccountStore(context: Context) {
         // so every sub-account sharing that login observes the fresh access token.
         val loginId = account(id)?.loginKey() ?: return
         if (refreshToken.isNotBlank()) writePassword(loginId, refreshToken)
+        writeAccessToken(loginId, accessToken)
         saveAccounts(
             accounts().map {
-                if (it.id == loginId) it.copy(oauthAccessToken = accessToken, oauthAccessExpiresAt = accessExpiresAtMillis) else it
+                if (it.id == loginId) {
+                    it.copy(oauthAccessToken = "", oauthAccessExpiresAt = accessExpiresAtMillis)
+                } else {
+                    it
+                }
             },
         )
     }
@@ -768,7 +775,7 @@ class AccountStore(context: Context) {
     /** Remove an account; if it was current, fall back to another (or none). */
     @Synchronized
     fun remove(id: String) {
-        val editor = prefs.edit().remove(passwordKey(id)).remove(davPasswordKey(id))
+        val editor = prefs.edit().remove(passwordKey(id)).remove(davPasswordKey(id)).remove(accessTokenKey(id))
         prefs.all.keys.filter { it.startsWith("saved_since_sync:") && it.endsWith(":$id") }.forEach(editor::remove)
         editor.apply()
         val remaining = accounts().filterNot { it.id == id }
@@ -804,7 +811,7 @@ class AccountStore(context: Context) {
         val secret = readPassword(login.id) ?: return null
         val oauth = if (login.authType == AuthType.OAUTH) {
             OAuthCredentials(
-                accessToken = login.oauthAccessToken,
+                accessToken = readAccessToken(login),
                 refreshToken = secret,
                 accessExpiresAtMillis = login.oauthAccessExpiresAt,
                 tokenEndpoint = login.oauthTokenEndpoint,
@@ -904,7 +911,9 @@ class AccountStore(context: Context) {
     fun removeCascading(id: String): List<String> {
         val target = account(id) ?: return emptyList()
         val ids = (listOf(id) + if (target.isLinked) emptyList() else linkedAccounts(id).map { it.id }).distinct()
-        prefs.edit().apply { ids.forEach { remove(passwordKey(it)).remove(davPasswordKey(it)) } }.apply()
+        prefs.edit().apply {
+            ids.forEach { remove(passwordKey(it)).remove(davPasswordKey(it)).remove(accessTokenKey(it)) }
+        }.apply()
         val remaining = accounts().filterNot { it.id in ids }
         saveAccounts(remaining)
         if (currentId() in ids || remaining.none { it.id == prefs.getString(KEY_CURRENT, null) }) {
@@ -989,12 +998,13 @@ class AccountStore(context: Context) {
     ): Boolean {
         if (accounts().none { it.id == id }) return false
         writePassword(id, refreshToken)
+        writeAccessToken(id, accessToken)
         saveAccounts(
             accounts().map {
                 if (it.id == id) it.copy(
                     authType = AuthType.OAUTH,
                     username = username?.trim().takeUnless { u -> u.isNullOrBlank() } ?: it.username,
-                    oauthAccessToken = accessToken,
+                    oauthAccessToken = "",
                     oauthAccessExpiresAt = accessExpiresAtMillis,
                     oauthTokenEndpoint = tokenEndpoint,
                     oauthClientId = clientId,
@@ -1030,7 +1040,7 @@ class AccountStore(context: Context) {
     @Synchronized
     fun convertToBasicAuth(id: String) {
         if (accounts().none { it.id == id }) return
-        prefs.edit().remove(passwordKey(id)).apply()
+        prefs.edit().remove(passwordKey(id)).remove(accessTokenKey(id)).apply()
         saveAccounts(
             accounts().map {
                 if (it.id == id) it.copy(
@@ -1259,6 +1269,54 @@ class AccountStore(context: Context) {
     private fun aadFor(id: String) = "pw:$id".toByteArray(Charsets.UTF_8)
 
     private fun passwordKey(id: String) = "pw_$id"
+
+    private fun writeAccessToken(id: String, accessToken: String) {
+        if (accessToken.isBlank()) {
+            prefs.edit().remove(accessTokenKey(id)).apply()
+            return
+        }
+        val encrypted = Base64.encodeToString(
+            KeystoreCrypto.encrypt(accessToken.toByteArray(Charsets.UTF_8), accessTokenAadFor(id)),
+            Base64.NO_WRAP,
+        )
+        prefs.edit().putString(accessTokenKey(id), encrypted).apply()
+    }
+
+    private fun readAccessToken(login: StoredAccount): String {
+        val encrypted = prefs.getString(accessTokenKey(login.id), null)
+        if (encrypted != null) {
+            return runCatching {
+                String(
+                    KeystoreCrypto.decrypt(Base64.decode(encrypted, Base64.NO_WRAP), accessTokenAadFor(login.id)),
+                    Charsets.UTF_8,
+                )
+            }.getOrDefault("")
+        }
+        // Legacy plaintext fallback: migrate once into the encrypted slot and clear the JSON field.
+        val legacy = login.oauthAccessToken
+        if (legacy.isNotBlank()) {
+            migrateLegacyAccessToken(login.id, legacy)
+            return legacy
+        }
+        return ""
+    }
+
+    @Synchronized
+    private fun migrateLegacyAccessToken(id: String, accessToken: String) {
+        if (!prefs.contains(accessTokenKey(id))) {
+            writeAccessToken(id, accessToken)
+        }
+        saveAccounts(
+            accounts().map {
+                if (it.id == id && it.oauthAccessToken.isNotBlank()) it.copy(oauthAccessToken = "") else it
+            },
+        )
+    }
+
+    /** AAD tying an OAuth access-token blob to its login account slot. */
+    private fun accessTokenAadFor(id: String) = "at:$id".toByteArray(Charsets.UTF_8)
+
+    private fun accessTokenKey(id: String) = "at_$id"
 
     /** Migrate a pre-multi-account single account into the accounts list once.
      *  Writes KEY_ACCOUNTS outside [saveAccounts], but needs no publish: the only call that can

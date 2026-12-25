@@ -79,7 +79,7 @@ jobs:
       - name: Unit tests
         run: >-
           ./gradlew
-          :core:jmap:test :core:imap:test :core:dav:test
+          :core:jmap:test :core:imap:test :core:dav:test :core:google:test
           :core:data:testDebugUnitTest :app:testDebugUnitTest
           --no-daemon --stacktrace
 

@@ -15,7 +15,7 @@ name: CI
 # `main` would mean CI never once ran against a Gridlink commit.
 on:
   push:
-    branches: [main, 'gridlink-**']
+    branches: [main, 'gridlink-**', 'feat/**']
   pull_request:
 
 jobs:
@@ -49,7 +49,7 @@ jobs:
       - name: Unit tests
         run: >-
           ./gradlew
-          :core:jmap:test :core:imap:test :core:dav:test
+          :core:jmap:test :core:imap:test :core:dav:test :core:google:test
           :core:data:testDebugUnitTest :app:testDebugUnitTest
           --stacktrace
 

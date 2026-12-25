@@ -25,6 +25,7 @@ dependencies {
     api(project(":core:jmap"))
     api(project(":core:imap"))
     api(project(":core:dav"))
+    api(project(":core:google"))
     implementation(libs.kotlinx.coroutines.core)
 
     implementation(libs.androidx.room.runtime)
