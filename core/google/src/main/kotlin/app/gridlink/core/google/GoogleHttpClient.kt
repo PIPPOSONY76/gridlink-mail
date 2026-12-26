@@ -32,23 +32,12 @@ class GoogleApiException(
  * to plug in `OAuthTokenRefresher`), supports a configurable [baseUrl] for `MockWebServer` tests,
  * and translates HTTP error responses into [GoogleApiException] without exposing tokens.
  */
-class GoogleHttpClient internal constructor(
-    private val httpClient: OkHttpClient,
-    private val json: Json,
+class GoogleHttpClient(
     private val baseUrl: String,
     private val tokenProvider: suspend () -> String,
+    private val httpClient: OkHttpClient = GoogleOAuthPkce.defaultHttpClient(),
+    private val json: Json = GoogleOAuthPkce.DefaultJson,
 ) {
-    constructor(
-        baseUrl: String,
-        tokenProvider: suspend () -> String,
-        httpClient: OkHttpClient = GoogleOAuthPkce.defaultHttpClient(),
-        json: Json = GoogleOAuthPkce.DefaultJson,
-    ) : this(
-        httpClient = httpClient,
-        json = json,
-        baseUrl = baseUrl,
-        tokenProvider = tokenProvider,
-    )
 
     suspend fun get(
         path: String,
