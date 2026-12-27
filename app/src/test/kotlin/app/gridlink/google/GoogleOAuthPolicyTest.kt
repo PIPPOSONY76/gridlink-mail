@@ -12,16 +12,10 @@ class GoogleOAuthPolicyTest {
     }
 
     @Test
-    fun validatesGoogleClientIdsAndDerivesTheirRedirectScheme() {
+    fun validatesGoogleClientIds() {
         val clientId = "123456789-example.apps.googleusercontent.com"
 
         assertTrue(GoogleOAuthPolicy.isClientIdValid(clientId))
-        assertEquals("com.googleusercontent.apps.123456789-example", GoogleOAuthPolicy.redirectScheme(clientId))
         assertFalse(GoogleOAuthPolicy.isClientIdValid("not-a-google-client-id"))
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun refusesRedirectSchemesForInvalidClientIds() {
-        GoogleOAuthPolicy.redirectScheme("not-a-google-client")
     }
 }

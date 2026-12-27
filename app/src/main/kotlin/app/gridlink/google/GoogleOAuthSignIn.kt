@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import app.gridlink.BuildConfig
 import app.gridlink.R
 import app.gridlink.core.data.account.AccountStore
 import app.gridlink.core.data.account.GoogleIdentityCredentials
@@ -305,7 +306,7 @@ class GoogleOAuthSignIn(
     }
 
     private fun redirectUri(): Uri =
-        Uri.parse("${GoogleOAuthPolicy.redirectScheme(clientId)}:/oauth2redirect")
+        Uri.parse("${BuildConfig.GOOGLE_OAUTH_REDIRECT_SCHEME}:/oauth2redirect")
 
     private fun disposeAuthorizationService(service: AuthorizationService? = authorizationService) {
         if (service == null) return

@@ -7,9 +7,4 @@ internal object GoogleOAuthPolicy {
 
     fun isClientIdValid(clientId: String): Boolean =
         clientId.endsWith(CLIENT_ID_SUFFIX) && clientId.removeSuffix(CLIENT_ID_SUFFIX).isNotBlank()
-
-    fun redirectScheme(clientId: String): String {
-        require(isClientIdValid(clientId)) { "Invalid Google OAuth client ID" }
-        return "com.googleusercontent.apps.${clientId.removeSuffix(CLIENT_ID_SUFFIX)}"
-    }
 }

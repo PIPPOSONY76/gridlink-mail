@@ -159,11 +159,17 @@ sin aprobación explícita.
      ID de paquete y certificado de firma: `app.gridlink` con la huella SHA-1
      del build correspondiente; para `-PtestApp`, registrar además
      `app.gridlink.test` con su certificado.
-  4. Configurar el ID de cliente externamente como la propiedad Gradle
-     `googleOAuthClientId` (por ejemplo, en `~/.gradle/gradle.properties` o
-     mediante `-PgoogleOAuthClientId=...`). No agregarlo al código ni al
-     repositorio; usar el ID que coincida con el paquete y certificado del
-     build. No se necesita client secret.
+  4. Configurar el ID de cliente externamente como `googleOAuthClientId` en
+     `~/.gradle/gradle.properties`, usando el ID que coincida con el paquete y
+     certificado del build. No agregarlo al código ni al repositorio. No se
+     necesita client secret.
+     Sin Client ID, el scheme provisorio `app.gridlink.oauth` permite compilar,
+     pero no completar el inicio de sesión. Al configurar Google Cloud, reemplazá
+     el valor de `googleOAuthClientId` en ese único archivo por el Client ID
+     correspondiente; Gradle deriva `com.googleusercontent.apps.<prefijo-del-client-id>`
+     y publica el valor como `appAuthRedirectScheme` para el manifiesto y en
+     `BuildConfig` para el código. No edites el scheme por separado en el
+     manifiesto o en Kotlin.
 - **Fuera de esta etapa:** Gmail, Calendar, Tasks y Contacts; no se solicitan
   sus permisos ni se accede a esos servicios.
 - **Siguiente paso:** no iniciar la Etapa 2 sin aprobación explícita del usuario.

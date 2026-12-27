@@ -22,6 +22,8 @@ val googleOAuthRedirectScheme = googleOAuthClientId
     ?.removeSuffix(".apps.googleusercontent.com")
     ?.let { "com.googleusercontent.apps.$it" }
     ?: "app.gridlink.oauth"
+val escapedGoogleOAuthRedirectScheme =
+    googleOAuthRedirectScheme.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "app.gridlink"
@@ -63,7 +65,8 @@ android {
         manifestPlaceholders["appLabel"] = "@string/app_name"
         val escapedGoogleClientId = googleOAuthClientId.replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID", "\"$escapedGoogleClientId\"")
-        manifestPlaceholders["googleOAuthRedirectScheme"] = googleOAuthRedirectScheme
+        buildConfigField("String", "GOOGLE_OAUTH_REDIRECT_SCHEME", "\"$escapedGoogleOAuthRedirectScheme\"")
+        manifestPlaceholders["appAuthRedirectScheme"] = googleOAuthRedirectScheme
         if (testApp) {
             applicationIdSuffix = ".test"
             manifestPlaceholders["appLabel"] = "Gridlink (test)"
