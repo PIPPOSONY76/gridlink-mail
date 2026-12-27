@@ -16,8 +16,9 @@ integrados.
 
 ## Estado actual
 
-**Etapa 0: planificación.** Esta etapa define el alcance y el orden de trabajo.
-No incluye cambios de código de la aplicación ni implementación de funciones.
+**Etapa 0: planificación, completada y fusionada en `proyecto/google-v2`.**
+La Etapa 1 — base de Google OAuth — está en revisión y no habilita el inicio de
+la Etapa 2 sin aprobación explícita del usuario.
 
 ## Etapas
 
@@ -143,9 +144,26 @@ sin aprobación explícita.
 
 ## Dónde estamos
 
-- **Etapa actual:** 0 — Planificación.
-- **Estado:** plan e instrucciones iniciales creados en `etapa/0-plan`; PR
-  borrador dirigido a `proyecto/google-v2`, pendiente de revisión del usuario.
-- **Siguiente paso:** aprobación del usuario antes de iniciar la Etapa 1.
-- **Sin implementar:** no se modificó código de la aplicación ni se agregaron
-  funciones.
+- **Etapa actual:** 1 — Base de Google OAuth.
+- **Estado:** en revisión en un PR borrador dirigido a `proyecto/google-v2`.
+- **Implementado:** flujo OAuth de Google con navegador y PKCE mediante AppAuth
+  0.11.1; solicitud limitada a `openid`, `email` y `profile`; canje y renovación
+  de tokens; almacenamiento cifrado con AES-GCM y Android Keystore; cierre de
+  sesión local, cancelación y estados de error; acceso mínimo desde Cuentas.
+- **Configuración pendiente fuera del código:**
+  1. En Google Cloud Console, seleccionar o crear un proyecto y configurar la
+     pantalla de consentimiento OAuth.
+  2. Mientras la aplicación esté en pruebas, agregar como usuarios de prueba
+     las cuentas Google que vayan a iniciar sesión.
+  3. Crear un ID de cliente OAuth de tipo **Android** para cada combinación de
+     ID de paquete y certificado de firma: `app.gridlink` con la huella SHA-1
+     del build correspondiente; para `-PtestApp`, registrar además
+     `app.gridlink.test` con su certificado.
+  4. Configurar el ID de cliente externamente como la propiedad Gradle
+     `googleOAuthClientId` (por ejemplo, en `~/.gradle/gradle.properties` o
+     mediante `-PgoogleOAuthClientId=...`). No agregarlo al código ni al
+     repositorio; usar el ID que coincida con el paquete y certificado del
+     build. No se necesita client secret.
+- **Fuera de esta etapa:** Gmail, Calendar, Tasks y Contacts; no se solicitan
+  sus permisos ni se accede a esos servicios.
+- **Siguiente paso:** no iniciar la Etapa 2 sin aprobación explícita del usuario.

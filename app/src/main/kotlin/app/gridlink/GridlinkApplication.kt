@@ -12,6 +12,7 @@ import app.gridlink.core.data.mail.WidgetInboxReader
 import app.gridlink.core.data.settings.SettingsRepository
 import app.gridlink.core.data.storage.StorageRepository
 import app.gridlink.core.jmap.JmapClient
+import app.gridlink.google.GoogleOAuthSignIn
 import app.gridlink.pgp.OpenKeychainPgpEngine
 import app.gridlink.push.UnifiedPushManager
 import app.gridlink.push.UnifiedPushStateStore
@@ -70,6 +71,10 @@ class AppContainer(context: Context) {
 
     /** Drives the Outlook OAuth device flow app-scoped, so it survives the browser round-trip. */
     val outlookSignIn: OutlookSignIn = OutlookSignIn(mailRepository, appScope, context.applicationContext)
+
+    /** Google identity sign-in; credentials are encrypted by [AccountStore]. */
+    val googleOAuthSignIn: GoogleOAuthSignIn =
+        GoogleOAuthSignIn(context.applicationContext, accountStore, BuildConfig.GOOGLE_OAUTH_CLIENT_ID)
 
     init {
         val appContext = context.applicationContext

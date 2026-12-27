@@ -45,6 +45,18 @@ data class OAuthCredentials(
             "accessExpiresAtMillis=$accessExpiresAtMillis, tokenEndpoint=$tokenEndpoint, clientId=$clientId)"
 }
 
+/** Google identity and its AppAuth state, serialized together and encrypted before persistence. */
+@kotlinx.serialization.Serializable
+data class GoogleIdentityCredentials(
+    val serializedAuthState: String,
+    val subject: String,
+    val email: String,
+    val displayName: String,
+) {
+    override fun toString(): String =
+        "GoogleIdentityCredentials(serializedAuthState=***, subject=***, email=$email, displayName=$displayName)"
+}
+
 /** A configured account plus its (decrypted) secret, used to build auth. */
 data class AccountCredentials(
     val server: String,
@@ -232,6 +244,28 @@ class AccountStore(context: Context) {
     }
 
     fun hasAccount(): Boolean = accounts().isNotEmpty()
+
+    /** The optional Google identity session, decrypted from Android Keystore-backed storage. */
+    fun googleIdentity(): GoogleIdentityCredentials? {
+        val encrypted = prefs.getString(KEY_GOOGLE_IDENTITY, null) ?: return null
+        val ciphertext = Base64.decode(encrypted, Base64.NO_WRAP)
+        val plaintext = KeystoreCrypto.decrypt(ciphertext, GOOGLE_IDENTITY_AAD)
+        return json.decodeFromString(String(plaintext, Charsets.UTF_8))
+    }
+
+    /** Persist Google tokens and profile using the same AES-GCM/Android Keystore path as passwords. */
+    @Synchronized
+    fun saveGoogleIdentity(identity: GoogleIdentityCredentials) {
+        val plaintext = json.encodeToString(identity).toByteArray(Charsets.UTF_8)
+        val ciphertext = KeystoreCrypto.encrypt(plaintext, GOOGLE_IDENTITY_AAD)
+        prefs.edit().putString(KEY_GOOGLE_IDENTITY, Base64.encodeToString(ciphertext, Base64.NO_WRAP)).apply()
+    }
+
+    /** Remove the local Google session without touching the user's mail accounts. */
+    @Synchronized
+    fun clearGoogleIdentity() {
+        prefs.edit().remove(KEY_GOOGLE_IDENTITY).apply()
+    }
 
     fun currentId(): String? {
         val list = accounts()
@@ -1302,6 +1336,8 @@ class AccountStore(context: Context) {
         const val KEY_PER_ACCOUNT_DELIVERY = "per_account_delivery"
         const val KEY_APP_LOCK = "app_lock_enabled"
         const val KEY_CALENDAR_PREFS = "calendar_prefs"
+        const val KEY_GOOGLE_IDENTITY = "google_identity_enc"
+        val GOOGLE_IDENTITY_AAD = "gridlink.google.identity.v1".toByteArray(Charsets.UTF_8)
 
         // Legacy single-account keys (migrated on first run).
         const val LEGACY_SERVER = "server"

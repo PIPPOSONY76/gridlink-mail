@@ -1,7 +1,10 @@
 package app.gridlink.ui.settings
 
 import android.Manifest
+import android.app.Activity
+import android.app.Application
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Resources
 import android.net.Uri
@@ -138,6 +141,7 @@ import androidx.navigation.compose.rememberNavController
 import app.gridlink.BuildConfig
 import app.gridlink.R
 import app.gridlink.appLocale
+import app.gridlink.container
 import app.gridlink.contacts.AndroidContacts
 import app.gridlink.core.data.account.AccountDelivery
 import app.gridlink.core.data.account.AuthType
@@ -157,6 +161,8 @@ import app.gridlink.core.data.settings.PreviewLines
 import app.gridlink.core.data.settings.SwipeAction
 import app.gridlink.core.data.settings.ThreadToolbarAction
 import app.gridlink.core.data.text.htmlToText
+import app.gridlink.google.GoogleOAuthProgress
+import app.gridlink.google.GoogleOAuthSignIn
 import app.gridlink.pgp.rememberPgpInteractionLauncher
 import app.gridlink.push.PushController
 import app.gridlink.push.PushStatus
@@ -1916,6 +1922,10 @@ private fun AccountsScreen(
     val currentId by viewModel.currentId.collectAsStateWithLifecycle()
     val pending by viewModel.pendingImportAccounts.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val application = context.applicationContext as Application
+    val googleSignIn = remember(application) { application.container.googleOAuthSignIn }
+    val googleIdentity by googleSignIn.identity.collectAsStateWithLifecycle()
+    val googleProgress by googleSignIn.progress.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // The same assignment the merged inbox marks its rows with, so the swatch beside an account here
@@ -1945,6 +1955,16 @@ private fun AccountsScreen(
                     )
                     HorizontalDivider()
                 }
+            }
+            item(key = "google-identity") {
+                GoogleIdentitySection(
+                    email = googleIdentity?.email,
+                    progress = googleProgress,
+                    onSignIn = { context.findActivity()?.let(googleSignIn::start) },
+                    onSignOut = googleSignIn::signOut,
+                    onCancel = googleSignIn::cancel,
+                )
+                HorizontalDivider()
             }
             // Only signed-in accounts here; the still-inert imported ones live in the section above.
             // Delegated (shared) accounts get no row: this screen manages a LOGIN — server,
@@ -1989,6 +2009,79 @@ private fun AccountsScreen(
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
       }
     }
+}
+
+@Composable
+private fun GoogleIdentitySection(
+    email: String?,
+    progress: GoogleOAuthProgress,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Text(stringResource(R.string.google_sign_in_title), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        if (email == null) {
+            Button(
+                onClick = onSignIn,
+                enabled = progress !is GoogleOAuthProgress.AwaitingGoogle &&
+                    progress !is GoogleOAuthProgress.ExchangingCode,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.google_sign_in_continue))
+            }
+        } else {
+            Text(email, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onSignOut) {
+                Text(stringResource(R.string.google_sign_in_sign_out))
+            }
+        }
+        when (progress) {
+            GoogleOAuthProgress.Idle -> Unit
+            GoogleOAuthProgress.AwaitingGoogle,
+            GoogleOAuthProgress.ExchangingCode -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(
+                                if (progress == GoogleOAuthProgress.AwaitingGoogle) {
+                                    R.string.google_sign_in_waiting
+                                } else {
+                                    R.string.google_sign_in_exchanging
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    TextButton(onClick = onCancel) {
+                        Text(stringResource(R.string.google_sign_in_cancel))
+                    }
+                }
+            }
+            GoogleOAuthProgress.Cancelled -> Text(
+                stringResource(R.string.google_sign_in_cancelled),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            is GoogleOAuthProgress.Failed -> Text(
+                progress.message,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

@@ -16,6 +16,12 @@ plugins {
 // recipe is untouched: same applicationId, same versionName, same resources, same merged
 // manifest. F-Droid rebuilds this repo without the property and must get the same bytes.
 val testApp = providers.gradleProperty("testApp").isPresent
+val googleOAuthClientId = providers.gradleProperty("googleOAuthClientId").orElse("").get().trim()
+val googleOAuthRedirectScheme = googleOAuthClientId
+    .takeIf { it.endsWith(".apps.googleusercontent.com") }
+    ?.removeSuffix(".apps.googleusercontent.com")
+    ?.let { "com.googleusercontent.apps.$it" }
+    ?: "app.gridlink.oauth"
 
 android {
     namespace = "app.gridlink"
@@ -55,6 +61,9 @@ android {
         // so without -PtestApp the merged manifest still reads android:label="@string/app_name"
         // (localised as before).
         manifestPlaceholders["appLabel"] = "@string/app_name"
+        val escapedGoogleClientId = googleOAuthClientId.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID", "\"$escapedGoogleClientId\"")
+        manifestPlaceholders["googleOAuthRedirectScheme"] = googleOAuthRedirectScheme
         if (testApp) {
             applicationIdSuffix = ".test"
             manifestPlaceholders["appLabel"] = "Gridlink (test)"
@@ -213,6 +222,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)
+    implementation(libs.appauth)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
