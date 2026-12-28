@@ -17,6 +17,10 @@ plugins {
 // manifest. F-Droid rebuilds this repo without the property and must get the same bytes.
 val testApp = providers.gradleProperty("testApp").isPresent
 val googleOAuthClientId = providers.gradleProperty("googleOAuthClientId").orElse("").get().trim()
+val debugKeystorePath = System.getenv("DEBUG_KEYSTORE_PATH")
+val debugKeystorePassword = System.getenv("DEBUG_KEYSTORE_PASSWORD")
+val debugKeyAlias = System.getenv("DEBUG_KEY_ALIAS")
+val debugKeyPassword = System.getenv("DEBUG_KEY_PASSWORD")
 val googleOAuthRedirectScheme = googleOAuthClientId
     .takeIf { it.endsWith(".apps.googleusercontent.com") }
     ?.removeSuffix(".apps.googleusercontent.com")
@@ -134,6 +138,17 @@ android {
     val hasReleaseKey = keystoreProps.getProperty("storeFile") != null && !phoneKey
     val debugKeystore = file(System.getProperty("user.home") + "/.android/debug.keystore")
     signingConfigs {
+        getByName("debug") {
+            if (debugKeystorePath != null) {
+                storeFile = file(debugKeystorePath)
+                storePassword = debugKeystorePassword
+                    ?: throw GradleException("DEBUG_KEYSTORE_PASSWORD is required with DEBUG_KEYSTORE_PATH")
+                keyAlias = debugKeyAlias
+                    ?: throw GradleException("DEBUG_KEY_ALIAS is required with DEBUG_KEYSTORE_PATH")
+                keyPassword = debugKeyPassword
+                    ?: throw GradleException("DEBUG_KEY_PASSWORD is required with DEBUG_KEYSTORE_PATH")
+            }
+        }
         if (hasReleaseKey) {
             create("release") {
                 storeFile = file(keystoreProps.getProperty("storeFile"))
