@@ -89,6 +89,7 @@ class TranslationParityTest {
         /** Names, endonyms, protocol names and example hosts: correct as-is in every language. */
         val SAME_EVERYWHERE = setOf(
             "app_name", "inbox_app_name", "widget_inbox_label",
+            "google_sign_in_title",
             "settings_language_english", "settings_language_french", "settings_language_spanish",
             "settings_language_german", "settings_language_italian", "settings_language_portuguese",
             "settings_language_dutch", "settings_language_russian", "settings_language_polish",
