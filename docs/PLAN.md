@@ -144,25 +144,32 @@ sin aprobación explícita.
 
 ## Dónde estamos
 
-- **Etapa actual:** 1 — Base de Google OAuth.
-- **Estado:** en revisión en un PR borrador dirigido a `proyecto/google-v2`.
+- **Etapa 1:** fusionada.
+- **Etapa 1.5:** firma debug estable y Client ID configurable en CI; en revisión
+  en un PR borrador dirigido a `proyecto/google-v2`.
 - **Implementado:** flujo OAuth de Google con navegador y PKCE mediante AppAuth
   0.11.1; solicitud limitada a `openid`, `email` y `profile`; canje y renovación
   de tokens; almacenamiento cifrado con AES-GCM y Android Keystore; cierre de
   sesión local, cancelación y estados de error; acceso mínimo desde Cuentas.
 - **Configuración pendiente fuera del código:**
-  1. En Google Cloud Console, seleccionar o crear un proyecto y configurar la
+  1. Crear el keystore debug fuera del repositorio y cargar en GitHub Actions
+     los secretos `DEBUG_KEYSTORE_BASE64`, `DEBUG_KEYSTORE_PASSWORD`,
+     `DEBUG_KEY_ALIAS` y `DEBUG_KEY_PASSWORD`. El keystore nunca debe subirse
+     al repositorio y esta identidad debe usarse solo para builds debug, nunca
+     para release ni publicación.
+  2. Después de configurar esos secretos, obtener la SHA-1 del certificado
+     debug estable y crear en Google Cloud un cliente OAuth Android para el
+     paquete `app.gridlink` con esa huella. Configurar también la variable
+     pública de GitHub Actions `GOOGLE_OAUTH_CLIENT_ID`.
+  3. En Google Cloud Console, seleccionar o crear un proyecto y configurar la
      pantalla de consentimiento OAuth.
-  2. Mientras la aplicación esté en pruebas, agregar como usuarios de prueba
+  4. Mientras la aplicación esté en pruebas, agregar como usuarios de prueba
      las cuentas Google que vayan a iniciar sesión.
-  3. Crear un ID de cliente OAuth de tipo **Android** para cada combinación de
-     ID de paquete y certificado de firma: `app.gridlink` con la huella SHA-1
-     del build correspondiente; para `-PtestApp`, registrar además
-     `app.gridlink.test` con su certificado.
-  4. Configurar el ID de cliente externamente como `googleOAuthClientId` en
-     `~/.gradle/gradle.properties`, usando el ID que coincida con el paquete y
-     certificado del build. No agregarlo al código ni al repositorio. No se
-     necesita client secret.
+  5. Para `-PtestApp`, registrar además `app.gridlink.test` con su certificado.
+  6. Para builds locales, configurar el ID de cliente externamente como
+     `googleOAuthClientId` en `~/.gradle/gradle.properties`, usando el ID que
+     coincida con el paquete y certificado del build. No agregarlo al código ni
+     al repositorio. No se necesita client secret.
      Sin Client ID, el scheme provisorio `app.gridlink.oauth` permite compilar,
      pero no completar el inicio de sesión. Al configurar Google Cloud, reemplazá
      el valor de `googleOAuthClientId` en ese único archivo por el Client ID
